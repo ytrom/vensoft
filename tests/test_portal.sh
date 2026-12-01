@@ -55,6 +55,8 @@ except psycopg2.Error:
 cur.execute("SELECT suncity.portal_change_password(302, %s)", (make_password("Bowl#2027"),))
 cur.execute("SELECT password_hash, must_change_password FROM suncity.portal_login_lookup('100302')"); h, m = cur.fetchone()
 ok(check_password("Bowl#2027", h) and not m, "bowler's own password saved, must_change cleared")
+cur.execute("SELECT * FROM suncity.portal_registered_members()")
+ok(cur.fetchall() == [(302, "d@example.com")], "registered members: only 302 (303 has no password or access)")
 raise SystemExit(1 if fails else 0)
 PY
 $T unlock 302 --by test >/dev/null; $T access 302 off --by test >/dev/null

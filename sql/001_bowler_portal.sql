@@ -200,6 +200,20 @@ BEGIN
 END
 $$;
 
+-- Everyone who can sign in to the portal right now: a password set, access ON and a paid or comp membership this
+-- season (a 15-minute lock doesn't count, it wears off). MySuncity's Bowler Messages (1 Dec 2026) save this list
+-- when a message is sent, so bowlers who join later never see older messages. Sun City ID + profile email only:
+-- no passwords, names or phone numbers.
+CREATE OR REPLACE FUNCTION suncity.portal_registered_members()
+RETURNS TABLE (profile_id bigint, email text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, suncity AS $$
+    SELECT a.profile_id, lower(trim(p.email::text))
+    FROM suncity.portal_account a
+    JOIN public.venue_bowlerprofile p ON p.id = a.profile_id
+    WHERE a.access_enabled AND a.password_hash IS NOT NULL AND suncity.portal_is_member(a.profile_id)
+    ORDER BY a.profile_id
+$$;
+
 -- Functions are callable by everyone by default in PostgreSQL; take that away, then grant per role
 -- with: python3 tools/portal_admin.py grant-portal <role>
 REVOKE ALL ON FUNCTION suncity.portal_is_member(bigint, integer)          FROM PUBLIC;
@@ -207,3 +221,4 @@ REVOKE ALL ON FUNCTION suncity.portal_member_years(bigint)                FROM P
 REVOKE ALL ON FUNCTION suncity.portal_login_lookup(text)                  FROM PUBLIC;
 REVOKE ALL ON FUNCTION suncity.portal_record_login(bigint, boolean, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION suncity.portal_change_password(bigint, text)       FROM PUBLIC;
+REVOKE ALL ON FUNCTION suncity.portal_registered_members()               FROM PUBLIC;
