@@ -136,7 +136,7 @@ def cmd_show(cur, a):
     print(f"  Password:  {'set' if r[5] else 'NOT SET'}" + (f" ({acc[1]:%d %b %Y} by {acc[2]})" if acc and acc[1] else "")
           + ("  - must choose a new one at next login" if r[5] and r[7] else ""))
     print(f"  Access:    {'ON' if r[6] else 'OFF'}" + (f"   LOCKED until {r[8]}" if r[8] else ""))
-    print(f"  Member {r[9]}: {'YES' if r[10] else 'NO'}")
+    print(f"  Member {r[9]}: {'YES' if r[10] else 'NO'}" + ("" if r[10] else ("  (needed to log in)" if not r[12] else "  (not needed to log in yet)")))
     for y in years:
         print(f"    {y[0]}  {y[1]:<9} {'$' + str(y[2]) if y[2] is not None else '':<9} {y[3] or ''} {y[4] or ''}")
     if acc and acc[0]:
@@ -247,7 +247,7 @@ def decide(row):
     """What the portal should do for a bowler AFTER the password was checked. Mirrors docs/bowler-portal.md."""
     if not row[6]:
         return "ACCESS_OFF"
-    if not row[10]:
+    if not row[12]:  # membership_ok: member this season, or not needed yet
         return "NOT_A_MEMBER"
     if row[7]:
         return "OK_MUST_CHANGE_PASSWORD"
@@ -281,6 +281,7 @@ def cmd_grant(cur, a):
         GRANT EXECUTE ON FUNCTION suncity.portal_profile_id(bigint) TO {role};
         GRANT EXECUTE ON FUNCTION suncity.portal_is_member(bigint, integer) TO {role};
         GRANT EXECUTE ON FUNCTION suncity.portal_member_years(bigint) TO {role};
+        GRANT EXECUTE ON FUNCTION suncity.portal_membership_required(integer) TO {role};
         GRANT EXECUTE ON FUNCTION suncity.portal_login_lookup(text) TO {role};
         GRANT EXECUTE ON FUNCTION suncity.portal_record_login(bigint, boolean, text) TO {role};
         GRANT EXECUTE ON FUNCTION suncity.portal_change_password(bigint, text) TO {role};""")

@@ -55,6 +55,7 @@ except psycopg2.Error:
 cur.execute("SELECT suncity.portal_change_password(302, %s)", (make_password("Bowl#2027"),))
 cur.execute("SELECT password_hash, must_change_password FROM suncity.portal_login_lookup('100302')"); h, m = cur.fetchone()
 ok(check_password("Bowl#2027", h) and not m, "bowler's own password saved, must_change cleared")
+cur.execute("SELECT membership_ok, current_member FROM suncity.portal_login_lookup('100303')"); ok(cur.fetchone() == (True, True), "member: membership_ok")
 raise SystemExit(1 if fails else 0)
 PY
 $T unlock 302 --by test >/dev/null; $T access 302 off --by test >/dev/null
@@ -66,4 +67,9 @@ $T member 12 "$YEAR" --by test --status COMP >/dev/null; $T access 302 on --by t
 $T access-year "$YEAR" off --by test --except 100012
 GOT=$($P -d bowlcontrol -tAc "SELECT string_agg(profile_id||':'||access_enabled, ',' ORDER BY profile_id) FROM suncity.portal_account")
 [ "$GOT" = "12:false,302:false,303:false" ] && echo "PASS access-year off leaves the --except bowler alone" || { echo "FAIL access-year: $GOT"; exit 1; }
+$P -d bowlcontrol -c "INSERT INTO venue_bowlerprofile VALUES (500,'NEW','BOWLER',NULL)"; $T sync-usernames >/dev/null
+$P -d bowlcontrol -c "UPDATE suncity.portal_settings SET membership_required_from = $((YEAR+1))"
+[ "$($P -d bowlcontrol -tAc "SELECT membership_ok FROM suncity.portal_login_lookup('100500')")" = "t" ] && echo "PASS non-member ok before membership year" || { echo "FAIL before"; exit 1; }
+$P -d bowlcontrol -c "UPDATE suncity.portal_settings SET membership_required_from = $YEAR"
+[ "$($P -d bowlcontrol -tAc "SELECT membership_ok FROM suncity.portal_login_lookup('100500')")" = "f" ] && echo "PASS non-member blocked from membership year" || { echo "FAIL from"; exit 1; }
 echo "All portal tests passed."

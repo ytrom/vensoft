@@ -16,7 +16,9 @@ Handoff for whoever builds the Sun City Bowlers Portal (web portal / MySuncity).
   1. the password is right,
   2. their portal **access switch is ON** (staff can turn it off),
   3. they hold a **membership for the current season year** (calendar year, Brisbane time; `2026`, `2027`, ...)
-     with status `PAID` or `COMP`.
+     with status `PAID` or `COMP`, **from the 2027 season on**. Morty decided (2 Dec 2026) that in 2026 a password and
+     access ON are enough. `portal_login_lookup` works this out for you in `membership_ok`; always use that column,
+     never `current_member`, to decide the login. (Staff can move the start year in `suncity.portal_settings`.)
 - The portal never sees or stores a plain password beyond the login request, and never reads the tables directly.
   It calls five database functions.
 
@@ -35,7 +37,7 @@ The portal's database login (today `mysuncity_app`) has **no table access**, onl
 
 | Function | Returns | Use |
 |---|---|---|
-| `suncity.portal_login_lookup(login_username text)` | one row or none: `profile_id, login_username, first_name, last_name, email, password_hash, access_enabled, must_change_password, locked_until, season_year, current_member, member_years int[]` | step 1 of login |
+| `suncity.portal_login_lookup(login_username text)` | one row or none: `profile_id, login_username, first_name, last_name, email, password_hash, access_enabled, must_change_password, locked_until, season_year, current_member, member_years int[], membership_ok` | step 1 of login |
 | `suncity.portal_record_login(profile_id bigint, ok bool, from text)` | `locked_until` or NULL | step 3: report right/wrong password. 5 wrong in a row locks that number for 15 min |
 | `suncity.portal_change_password(profile_id bigint, new_hash text)` | true/false | bowler picks their own password. Takes a **hash** (Django `make_password`, pbkdf2_sha256, at least 600000 iterations), never the password |
 | `suncity.portal_is_member(profile_id bigint, year int default this year)` | bool | "is this bowler a 2027 member?" for any year |
@@ -54,7 +56,7 @@ The portal's database login (today `mysuncity_app`) has **no table access**, onl
    Wrong: the same generic message.
 6. Password right, then in this order:
    - `access_enabled` false: "Your portal access is turned off. Please see the front counter."
-   - `current_member` false: "You don't have a {season_year} membership yet." (offer how to join/renew)
+   - `membership_ok` false: "You don't have a {season_year} membership yet." (offer how to join/renew)
    - `must_change_password` true: let them in only to a "choose your own password" page; save with
      `portal_change_password(profile_id, make_password(new))`.
    - otherwise: signed in. Keep `profile_id` in the session.
@@ -76,14 +78,14 @@ def portal_login(username: str, password: str, ip: str):
         if not row or not row[4]:
             check_password(password, DUMMY); return ("BAD", None)
         (pid, login_username, first, last, email, pw_hash, access_on, must_change,
-         locked_until, season, member, years) = row
+         locked_until, season, member, years, membership_ok) = row
         if locked_until:
             return ("LOCKED", locked_until)
         ok = check_password(password, pw_hash)
         c.execute("SELECT suncity.portal_record_login(%s, %s, %s)", [pid, ok, ip[:100]])
         if not ok:          return ("BAD", None)
         if not access_on:   return ("ACCESS_OFF", None)
-        if not member:      return ("NOT_A_MEMBER", season)
+        if not membership_ok: return ("NOT_A_MEMBER", season)
         if must_change:     return ("MUST_CHANGE_PASSWORD", pid)
         return ("OK", pid)
 ```
@@ -98,7 +100,7 @@ The `bowlcontrol` connection for `mysuncity_app` should use `autocommit` (Django
 - let a bowler set their own access switch or membership. Those are staff only.
 - write to ComScore, or to any `venue_*` Vensoft table.
 - say whether a username exists ("wrong number" vs "wrong password").
-- treat `PENDING` or `CANCELLED` as a member.
+- treat `PENDING` or `CANCELLED` as a member, or decide membership itself instead of using `membership_ok`.
 - accept a bowler-chosen password under 8 characters (staff can set shorter test passwords with the staff tool).
 
 ## Staff side (today)

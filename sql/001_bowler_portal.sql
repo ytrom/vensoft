@@ -92,6 +92,20 @@ LANGUAGE sql STABLE AS $$
     SELECT extract(year FROM (now() AT TIME ZONE 'Australia/Brisbane'))::integer
 $$;
 
+-- When a paid membership becomes needed to log in (Morty, 2 Dec 2026: "Not until 2027").
+-- Before that season, a password + access ON is enough. Change with:
+--   UPDATE suncity.portal_settings SET membership_required_from = <year>;
+CREATE TABLE IF NOT EXISTS suncity.portal_settings (
+    id                       boolean PRIMARY KEY DEFAULT true CHECK (id),
+    membership_required_from integer NOT NULL DEFAULT 2027
+);
+INSERT INTO suncity.portal_settings (id) VALUES (true) ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE FUNCTION suncity.portal_membership_required(p_year integer DEFAULT NULL) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, suncity AS $$
+    SELECT coalesce(p_year, suncity.portal_current_season()) >= coalesce((SELECT membership_required_from FROM suncity.portal_settings), 2027)
+$$;
+
 -- Member number <-> Sun City ID. Member numbers start at 100000.
 CREATE OR REPLACE FUNCTION suncity.portal_member_number(p_profile_id bigint) RETURNS bigint
 LANGUAGE sql IMMUTABLE AS $$ SELECT p_profile_id + 100000 $$;
@@ -136,7 +150,8 @@ RETURNS TABLE (
     locked_until         timestamptz,
     season_year          integer,
     current_member       boolean,
-    member_years         integer[]
+    member_years         integer[],
+    membership_ok        boolean   -- use THIS at login: a member this season, or membership not needed yet this season
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, suncity AS $$
     SELECT p.id, a.login_username, p.first_name::text, p.last_name::text, p.email::text,
@@ -146,7 +161,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, sunci
            CASE WHEN a.locked_until > now() THEN a.locked_until END,
            suncity.portal_current_season(),
            suncity.portal_is_member(p.id),
-           suncity.portal_member_years(p.id)
+           suncity.portal_member_years(p.id),
+           suncity.portal_is_member(p.id) OR NOT suncity.portal_membership_required()
     FROM suncity.portal_account a
     JOIN public.venue_bowlerprofile p ON p.id = a.profile_id
     WHERE a.login_username = trim(p_login_username)
@@ -203,6 +219,7 @@ $$;
 -- Functions are callable by everyone by default in PostgreSQL; take that away, then grant per role
 -- with: python3 tools/portal_admin.py grant-portal <role>
 REVOKE ALL ON FUNCTION suncity.portal_is_member(bigint, integer)          FROM PUBLIC;
+REVOKE ALL ON FUNCTION suncity.portal_membership_required(integer)       FROM PUBLIC;
 REVOKE ALL ON FUNCTION suncity.portal_member_years(bigint)                FROM PUBLIC;
 REVOKE ALL ON FUNCTION suncity.portal_login_lookup(text)                  FROM PUBLIC;
 REVOKE ALL ON FUNCTION suncity.portal_record_login(bigint, boolean, text) FROM PUBLIC;
