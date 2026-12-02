@@ -17,7 +17,7 @@ export PORTAL_DSN="host=$D port=55439 user=$SU dbname=bowlcontrol"
 T="python3 $ROOT/tools/portal_admin.py"
 $T install; $T install   # twice: must be safe to re-run
 $T show 100302 | grep -q "^Login username 100302 (Sun City ID 302)" && echo "PASS staff tool takes member numbers"
-PW=$($T set-password 302 --by test | grep -o '[a-z0-9]\{4\}-[a-z0-9]\{4\}-[a-z0-9]\{4\}')
+PW=$($T set-password 302 --by test | grep -oE ':  [0-9]{8}$' | tr -dc 0-9)
 YEAR=$($P -d bowlcontrol -tAc "SELECT suncity.portal_current_season()")
 $T member 302 "$YEAR" --by test --amount 50 >/dev/null
 $T member 302 $((YEAR+1)) --by test --status PENDING >/dev/null

@@ -35,7 +35,6 @@ MC_DB_TS = os.environ.get("MC_DB_TS", "/home/suncityas/mission-control/lib/db.ts
 
 # Same format and strength as Django 5.2's default hasher, so Django's check_password() reads it.
 ITERATIONS = 1_000_000
-TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i
 
 
 MEMBER_OFFSET = 100000
@@ -68,9 +67,8 @@ def check_password(raw, encoded):
 
 
 def temp_password():
-    # e.g. "k7mq-2xhp-9tad": 12 random characters, easy to read out over the phone.
-    raw = "".join(secrets.choice(TEMP_ALPHABET) for _ in range(12))
-    return f"{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+    # First-login password: 8 digits, numbers only (Morty, 2 Dec 2026). The bowler changes it at first login.
+    return "".join(secrets.choice("0123456789") for _ in range(8))
 
 
 def connect():

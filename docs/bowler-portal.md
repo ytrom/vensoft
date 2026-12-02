@@ -109,7 +109,7 @@ Staff set/reset passwords, switch access and record memberships with `tools/port
 Control server (.253). A Mission Control / Control Menu screen for this is the planned next step.
 
 - Commands take the member number (100026) or the Sun City ID (26). `show` prints the saved login username.
-- `set-password <member>` makes a random temporary password, prints it once and sets `must_change_password` (`--choose` types one in, hidden, instead).
+- `set-password <member>` makes a random 8-digit first-login password (numbers only), prints it once and sets `must_change_password` (`--choose` types one in, hidden, instead).
   Staff can never view an existing password.
 - `access <id> on|off`, `unlock <id>`, `member <id> <year> [--status --amount --paid-date --ref]`,
   `unmember <id> <year>`, `members <year>`, `show <id>`, `check <id> [--year]`.
