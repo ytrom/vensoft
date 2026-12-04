@@ -124,3 +124,10 @@ Control server (.253). A Mission Control / Control Menu screen for this is the p
 - Fletcher's Vensoft already has `venue_membershipdefinition` / `venue_bowlermembership` (date ranges, not season
   years). These new tables don't use them; if Sun City later sells memberships through Vensoft, `portal_is_member`
   is the one place to change.
+
+
+## Memberships due date (4 Dec 2026)
+
+`suncity.portal_settings.membership_due_on` (set on Mission Control's Season Dates card; first set to 2027-02-28).
+In the season of that date, `portal_membership_required()` is false until that day, so bowlers without that season's
+membership can still sign in until then. Apply on its own with `deploy/apply_002.py sql/002_membership_due.sql`.
